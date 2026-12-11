@@ -2,3 +2,16 @@ build/
 .DS_Store
 *.xcuserstate
 .swiftpm/
+
+server/data/
+server/*.db
+server/*.db-shm
+server/*.db-wal
+server/.jwt_secret
+
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml

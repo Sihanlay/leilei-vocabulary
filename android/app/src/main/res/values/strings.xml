@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">累累单词本</string>
+    <string name="process_text_label">添加到累累单词本</string>
+    <string name="tile_label">收藏剪贴板单词</string>
+</resources>

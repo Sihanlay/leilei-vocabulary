@@ -1,0 +1,18 @@
+services:
+  leilei-server:
+    build: .
+    container_name: leilei-vocabulary-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DB_PATH: "/data/leilei.db"
+      # 建议在生产环境设置固定的 JWT_SECRET
+      JWT_SECRET: "${JWT_SECRET:-}"
+      # 可选：配置兼容 OpenAI/Anthropic 的 AI 词义解析接口
+      AI_ENDPOINT: "${AI_ENDPOINT:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+    volumes:
+      - ./data:/data
