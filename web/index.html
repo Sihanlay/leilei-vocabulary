@@ -12,17 +12,10 @@
 <body>
   <header class="masthead">
     <h1>累累单词本</h1>
-    <button id="logout" class="quiet" type="button" hidden>退出</button>
   </header>
   <main>
-    <form id="login" class="panel form-stack">
-      <h2>打开单词本</h2>
-      <label for="token">访问口令</label>
-      <input id="token" type="password" autocomplete="current-password" required>
-      <button class="primary" type="submit">进入单词本</button>
-    </form>
     <p id="message" role="status" aria-live="polite" hidden></p>
-    <section id="book" hidden>
+    <section id="book">
       <form id="add" class="capture">
         <label for="text">收藏单词</label>
         <div class="row">

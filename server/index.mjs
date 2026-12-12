@@ -6,9 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { requestExplanation } from './dictionary.mjs';
 
 const token = process.env.WORDBOOK_TOKEN;
-if (!token || token.length < 24) throw new Error('Set WORDBOOK_TOKEN to a random secret of at least 24 characters.');
+const publicAccess = process.env.WORDBOOK_ACCESS === 'public';
+if (!publicAccess && (!token || token.length < 24)) throw new Error('Set WORDBOOK_TOKEN to a random secret of at least 24 characters.');
 const digest = value => createHash('sha256').update(value).digest();
-const authorization = digest(`Bearer ${token}`);
+const authorization = publicAccess ? null : digest(`Bearer ${token}`);
 const webOrigin = process.env.WEB_ORIGIN;
 if (webOrigin && new URL(webOrigin).origin !== webOrigin) throw new Error('WEB_ORIGIN must be an exact origin.');
 
@@ -197,7 +198,7 @@ async function handleAPI(req, res, url) {
     res.setHeader('Vary', 'Origin');
     if (method === 'OPTIONS') return reply(res, 204);
   }
-  if (!timingSafeEqual(authorization, digest(req.headers.authorization || ''))) {
+  if (authorization && !timingSafeEqual(authorization, digest(req.headers.authorization || ''))) {
     res.setHeader('WWW-Authenticate', 'Bearer');
     return reply(res, 401, { error: '访问口令无效。' });
   }

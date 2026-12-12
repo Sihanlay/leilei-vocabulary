@@ -1,7 +1,6 @@
 const get = id => document.getElementById(id);
 const apiBase = document.querySelector('meta[name="wordbook-api"]').content.replace(/\/$/, '');
 const labels = { unmarked: '未标记', unfamiliar: '不熟悉', familiar: '熟悉' };
-let token = sessionStorage.getItem('wordbook-token') || '';
 let words = [];
 let categories = [];
 let study = [];
@@ -10,7 +9,7 @@ let wordRequest = 0;
 let view = 'list';
 
 async function api(path, method = 'GET', data) {
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = {};
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   const response = await fetch(`${apiBase}/api/${path}`, {
     method, headers, body: data === undefined ? undefined : JSON.stringify(data),
@@ -179,23 +178,6 @@ function startStudy() {
   renderStudy();
 }
 
-async function signIn() {
-  await refresh();
-  sessionStorage.setItem('wordbook-token', token);
-  get('token').value = '';
-  get('login').hidden = true;
-  get('book').hidden = false;
-  get('logout').hidden = false;
-}
-
-submit('login', async () => {
-  token = get('token').value;
-  await signIn();
-});
-get('logout').addEventListener('click', () => {
-  sessionStorage.removeItem('wordbook-token');
-  location.reload();
-});
 submit('add', async () => {
   const input = get('text');
   const { created } = await api('words', 'POST', { text: input.value });
@@ -266,4 +248,4 @@ for (const rating of ratings) rating.addEventListener('click', action(rating, as
   }
 }));
 
-if (token) signIn().catch(error => message(error.message, true));
+refresh().catch(error => message(error.message, true));
