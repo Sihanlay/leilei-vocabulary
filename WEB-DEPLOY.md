@@ -8,6 +8,8 @@
 
 默认部署由 API 进程提供 Web 静态文件，浏览器和 API 共用一个域名。要独立部署，给 API 设置 `SERVE_WEB=0` 和 `WEB_ORIGIN`（前端的完整 HTTPS origin），将 `web/` 发布到静态托管，再修改 `index.html` 的 `wordbook-api` 元标签为 API 的 HTTPS origin。单独部署时，API 域名需能从安卓设备访问。
 
+当前 CI/CD 的独立前端使用 `deploy/Dockerfile.web`，入口是 `https://public-leilei.ryuryu.fun:8081/`。前端容器将同域 `/api/` 请求代理到后端，用户打开网页后通过应用口令访问词库。
+
 用 Node.js 24 本地运行时，同样设置 `WORDBOOK_TOKEN`，然后从仓库根目录执行 `node server/index.mjs`。可用 `HOST=127.0.0.1` 限制本地监听，用 `DATABASE_PATH` 指定 SQLite 文件位置。
 
 给后端设置 `AI_GATEWAY_TOKEN` 可启用 AI 释义。后端通过 `https://public-ai.ryuryu.fun:8081` 调用网关中的 `command-code/deepseek/deepseek-v4-flash` 模型。AI 密钥只需配置在后端。
