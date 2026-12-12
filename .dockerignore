@@ -1,0 +1,7 @@
+.git
+data
+build
+Resources
+Sources
+Tests
+**/*.sqlite*

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="wordbook-api" content="">
+  <meta name="theme-color" content="#f8f5ed">
+  <title>累累单词本</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>累累单词本</h1>
+    <button id="logout" class="quiet" type="button" hidden>退出</button>
+  </header>
+  <main>
+    <form id="login" class="panel form-stack">
+      <h2>打开单词本</h2>
+      <label for="token">访问口令</label>
+      <input id="token" type="password" autocomplete="current-password" required>
+      <button class="primary" type="submit">进入单词本</button>
+    </form>
+    <p id="message" role="status" aria-live="polite" hidden></p>
+    <section id="book" hidden>
+      <form id="add" class="capture">
+        <label for="text">收藏单词</label>
+        <div class="row">
+          <input id="text" required maxlength="500" placeholder="输入单词或短语" autocapitalize="none" spellcheck="false">
+          <button class="primary" type="submit">保存</button>
+        </div>
+      </form>
+      <nav aria-label="单词本功能" class="tabs">
+        <button type="button" data-view="list" aria-current="page">单词</button>
+        <button type="button" data-view="study">复习</button>
+        <button type="button" data-view="manage">管理</button>
+      </nav>
+      <section id="list">
+        <div class="filters">
+          <input type="search" id="query" aria-label="搜索单词" placeholder="搜索单词">
+          <select id="category" aria-label="按分类筛选"></select>
+          <select id="familiarity" aria-label="按熟悉度筛选">
+            <option value="all">所有熟悉度</option><option value="unmarked">未标记</option>
+            <option value="unfamiliar">不熟悉</option><option value="familiar">熟悉</option>
+          </select>
+        </div>
+        <div id="words" aria-live="polite"></div>
+      </section>
+      <section id="study" hidden>
+        <div class="panel flashcard">
+          <p id="progress"></p>
+          <h2 id="study-word"></h2>
+          <p id="study-meaning" hidden></p>
+          <div id="study-controls" class="row wrap">
+            <button id="flip" type="button">显示释义</button>
+            <button type="button" data-rate="unfamiliar">不熟悉</button>
+            <button type="button" class="primary" data-rate="familiar">熟悉</button>
+          </div>
+          <button id="restart" type="button" hidden>重新复习</button>
+        </div>
+      </section>
+      <section id="manage" class="panel form-stack" hidden>
+        <h2>分类</h2>
+        <form id="add-category" class="row">
+          <input id="category-name" aria-label="新分类名称" placeholder="新分类名称" maxlength="100" required>
+          <button type="submit">添加</button>
+        </form>
+        <div id="categories"></div>
+        <h2>导入 Mac 单词本</h2>
+        <form id="import" class="form-stack">
+          <label for="file">选择原应用保存的 JSON 文件</label>
+          <input id="file" type="file" accept=".json,application/json" required>
+          <button type="submit">导入</button>
+        </form>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
