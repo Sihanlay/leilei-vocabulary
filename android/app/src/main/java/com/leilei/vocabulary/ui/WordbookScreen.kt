@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -43,7 +44,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -60,20 +63,26 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leilei.vocabulary.R
 import com.leilei.vocabulary.data.ApiClient
 import com.leilei.vocabulary.data.ApiException
 import com.leilei.vocabulary.data.AppPreferences
+import com.leilei.vocabulary.model.AppVersionInfo
 import com.leilei.vocabulary.model.Familiarity
 import com.leilei.vocabulary.model.Word
 import com.leilei.vocabulary.model.WordCategory
 import com.leilei.vocabulary.shortcut.FloatingShortcutService
 import com.leilei.vocabulary.ui.theme.LeileiColors
+import com.leilei.vocabulary.update.AppUpdater
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,6 +114,31 @@ fun WordbookScreen(
     var showingShortcutDialog by remember { mutableStateOf(false) }
     var newWordText by remember { mutableStateOf("") }
     var floatingEnabled by remember { mutableStateOf(prefs.floatingButtonEnabled) }
+    var availableUpdate by remember { mutableStateOf<AppVersionInfo?>(null) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0f) }
+
+    fun checkForUpdates(manual: Boolean) {
+        scope.launch {
+            try {
+                val remote = apiClient.fetchLatestAppVersion()
+                val localCode = AppUpdater.currentVersionCode(context)
+                if (remote.versionCode > localCode && remote.downloadUrl.isNotBlank()) {
+                    availableUpdate = remote
+                } else if (manual) {
+                    Toast.makeText(
+                        context,
+                        "已是最新版本 (${AppUpdater.currentVersionName(context)})",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: Exception) {
+                if (manual) {
+                    Toast.makeText(context, "检查更新失败：${e.message ?: "网络错误"}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -131,6 +165,7 @@ fun WordbookScreen(
 
     LaunchedEffect(Unit) {
         refresh()
+        checkForUpdates(manual = false)
         if (prefs.floatingButtonEnabled && Settings.canDrawOverlays(context)) {
             FloatingShortcutService.start(context)
         }
@@ -182,12 +217,14 @@ fun WordbookScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("累累单词本", fontWeight = FontWeight.Bold)
-                        prefs.userEmail?.let {
-                            Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.app_logo),
+                        contentDescription = "累累单词本",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                    )
                 },
                 actions = {
                     IconButton(onClick = { isStudying = true }, enabled = filteredWords.isNotEmpty()) {
@@ -457,10 +494,78 @@ fun WordbookScreen(
                             }
                         )
                     }
+                    OutlinedButton(
+                        onClick = {
+                            showingShortcutDialog = false
+                            checkForUpdates(manual = true)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("检查新版本 (当前 v${AppUpdater.currentVersionName(context)})")
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showingShortcutDialog = false }) { Text("完成") }
+            }
+        )
+    }
+
+    availableUpdate?.let { updateInfo ->
+        AlertDialog(
+            onDismissRequest = { if (!downloadingUpdate) availableUpdate = null },
+            title = { Text("发现新版本 v${updateInfo.versionName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        updateInfo.releaseNotes.ifBlank { "包含功能优化与问题修复。" },
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (downloadingUpdate) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text("正在下载更新 ${(downloadProgress * 100).toInt()}%…", fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !downloadingUpdate,
+                    onClick = {
+                        downloadingUpdate = true
+                        downloadProgress = 0f
+                        scope.launch {
+                            try {
+                                val file = AppUpdater.downloadApk(
+                                    context = context,
+                                    serverBaseUrl = prefs.serverUrl,
+                                    downloadUrl = updateInfo.downloadUrl,
+                                    onProgress = { downloadProgress = it }
+                                )
+                                val started = AppUpdater.installApk(context, file)
+                                if (!started) {
+                                    Toast.makeText(context, "请先授予「安装未知应用」权限后重试", Toast.LENGTH_LONG).show()
+                                } else {
+                                    availableUpdate = null
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, e.message ?: "更新失败", Toast.LENGTH_LONG).show()
+                            } finally {
+                                downloadingUpdate = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (downloadingUpdate) "下载中…" else "立即更新")
+                }
+            },
+            dismissButton = {
+                if (!downloadingUpdate) {
+                    TextButton(onClick = { availableUpdate = null }) { Text("稍后再说") }
+                }
             }
         )
     }

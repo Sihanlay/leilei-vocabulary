@@ -7,6 +7,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,6 +19,7 @@ type Server struct {
 	aiEndpoint string
 	aiAPIKey   string
 	aiModel    string
+	apkPath    string
 }
 
 type WordExample struct {
@@ -51,6 +54,8 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /api/app/version", s.handleAppVersion)
+	mux.HandleFunc("GET /api/app/download", s.handleAppDownload)
 
 	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
@@ -89,6 +94,42 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
+	versionCode, _ := strconv.Atoi(envOrDefault("ANDROID_VERSION_CODE", "2"))
+	versionName := envOrDefault("ANDROID_VERSION_NAME", "1.1.0")
+	releaseNotes := envOrDefault("ANDROID_RELEASE_NOTES", "优化图标比例与发音体验，新增应用内自动更新。")
+	downloadURL := os.Getenv("ANDROID_APK_URL")
+	if downloadURL == "" {
+		apkPath := s.apkPath
+		if apkPath == "" {
+			apkPath = "/data/leilei-vocabulary.apk"
+		}
+		if _, err := os.Stat(apkPath); err == nil {
+			downloadURL = "/api/app/download"
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"versionCode":  versionCode,
+		"versionName":  versionName,
+		"downloadUrl":  downloadURL,
+		"releaseNotes": releaseNotes,
+	})
+}
+
+func (s *Server) handleAppDownload(w http.ResponseWriter, r *http.Request) {
+	apkPath := s.apkPath
+	if apkPath == "" {
+		apkPath = "/data/leilei-vocabulary.apk"
+	}
+	if _, err := os.Stat(apkPath); err != nil {
+		writeError(w, http.StatusNotFound, "暂无可下载的安装包")
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+	w.Header().Set("Content-Disposition", `attachment; filename="leilei-vocabulary.apk"`)
+	http.ServeFile(w, r, apkPath)
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {

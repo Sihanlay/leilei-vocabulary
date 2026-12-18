@@ -37,6 +37,7 @@ func main() {
 		aiEndpoint: firstNonEmptyEnv("AI_ENDPOINT", "", defaultAIEndpoint),
 		aiAPIKey:   firstNonEmptyEnv("AI_GATEWAY_TOKEN", "AI_API_KEY", ""),
 		aiModel:    firstNonEmptyEnv("AI_MODEL", "", defaultAIModel),
+		apkPath:    envOrDefault("ANDROID_APK_PATH", "/data/leilei-vocabulary.apk"),
 	}
 
 	httpServer := &http.Server{

@@ -58,3 +58,10 @@ data class AddWordResult(
     val status: String,
     val word: Word
 )
+
+data class AppVersionInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val downloadUrl: String,
+    val releaseNotes: String
+)

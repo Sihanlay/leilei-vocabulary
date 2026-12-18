@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -17,9 +18,11 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
-import android.widget.TextView
+import android.widget.ImageView
 import com.leilei.vocabulary.MainActivity
+import com.leilei.vocabulary.R
 import kotlin.math.abs
 
 class FloatingShortcutService : Service() {
@@ -47,15 +50,18 @@ class FloatingShortcutService : Service() {
         windowManager = wm
 
         val sizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, resources.displayMetrics).toInt()
-        val button = TextView(this).apply {
-            text = "词+"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            elevation = 8f
-            background = GradientDrawable().apply {
+        val button = ImageView(this).apply {
+            setImageResource(R.drawable.app_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            elevation = 10f
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            foreground = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#61457B"))
                 setStroke(3, Color.parseColor("#DDC3F5"))
             }
         }
