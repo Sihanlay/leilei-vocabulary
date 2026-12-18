@@ -1,18 +1,18 @@
 services:
   leilei-server:
     build: .
-    container_name: leilei-vocabulary-server
+    container_name: leilei-vocabulary-api
     restart: unless-stopped
     ports:
       - "8080:8080"
     environment:
       PORT: "8080"
-      DB_PATH: "/data/leilei.db"
+      DATABASE_PATH: "/data/wordbook.sqlite"
       # 建议在生产环境设置固定的 JWT_SECRET
       JWT_SECRET: "${JWT_SECRET:-}"
-      # 可选：配置兼容 OpenAI/Anthropic 的 AI 词义解析接口
-      AI_ENDPOINT: "${AI_ENDPOINT:-}"
-      AI_API_KEY: "${AI_API_KEY:-}"
-      AI_MODEL: "${AI_MODEL:-}"
+      # 与 codex/web-wordbook 一致的 AI 网关配置
+      AI_GATEWAY_TOKEN: "${AI_GATEWAY_TOKEN:-}"
+      AI_ENDPOINT: "${AI_ENDPOINT:-https://public-ai.ryuryu.fun:8081/v1/chat/completions}"
+      AI_MODEL: "${AI_MODEL:-command-code/deepseek/deepseek-v4-flash}"
     volumes:
       - ./data:/data

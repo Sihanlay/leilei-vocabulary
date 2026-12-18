@@ -45,7 +45,7 @@ class AppPreferences(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_SERVER_URL = "http://10.0.2.2:8080"
+        const val DEFAULT_SERVER_URL = "https://public-leilei.ryuryu.fun:8081"
         private const val KEY_SERVER_URL = "server_url"
         private const val KEY_AUTH_TOKEN = "auth_token"
         private const val KEY_USER_EMAIL = "user_email"

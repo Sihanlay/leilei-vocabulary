@@ -10,9 +10,15 @@ import (
 	"time"
 )
 
+const (
+	defaultDatabasePath = "./data/wordbook.sqlite"
+	defaultAIEndpoint   = "https://public-ai.ryuryu.fun:8081/v1/chat/completions"
+	defaultAIModel      = "command-code/deepseek/deepseek-v4-flash"
+)
+
 func main() {
 	port := envOrDefault("PORT", "8080")
-	dbPath := envOrDefault("DB_PATH", "./data/leilei.db")
+	dbPath := firstNonEmptyEnv("DATABASE_PATH", "DB_PATH", defaultDatabasePath)
 
 	db, err := openDB(dbPath)
 	if err != nil {
@@ -28,9 +34,9 @@ func main() {
 	srv := &Server{
 		db:         db,
 		auth:       auth,
-		aiEndpoint: os.Getenv("AI_ENDPOINT"),
-		aiAPIKey:   os.Getenv("AI_API_KEY"),
-		aiModel:    os.Getenv("AI_MODEL"),
+		aiEndpoint: firstNonEmptyEnv("AI_ENDPOINT", "", defaultAIEndpoint),
+		aiAPIKey:   firstNonEmptyEnv("AI_GATEWAY_TOKEN", "AI_API_KEY", ""),
+		aiModel:    firstNonEmptyEnv("AI_MODEL", "", defaultAIModel),
 	}
 
 	httpServer := &http.Server{
@@ -40,7 +46,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("leilei-vocabulary server listening on :%s (db: %s)", port, dbPath)
+		log.Printf("leilei-vocabulary server listening on :%s (db: %s, ai_model: %s)", port, dbPath, srv.aiModel)
 		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("server error: %v", err)
 		}
@@ -58,6 +64,20 @@ func main() {
 func envOrDefault(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return fallback
+}
+
+func firstNonEmptyEnv(primary, secondary, fallback string) string {
+	if primary != "" {
+		if v := os.Getenv(primary); v != "" {
+			return v
+		}
+	}
+	if secondary != "" {
+		if v := os.Getenv(secondary); v != "" {
+			return v
+		}
 	}
 	return fallback
 }

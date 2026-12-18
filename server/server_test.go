@@ -43,6 +43,14 @@ func doReq(t *testing.T, h http.Handler, method, path, token string, body any) *
 func TestAuthWordsAndCategoriesFlow(t *testing.T) {
 	h := newTestServer(t)
 
+	// Health check (/health and /healthz)
+	for _, path := range []string{"/health", "/healthz"} {
+		rec := doReq(t, h, http.MethodGet, path, "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("expected 200 on %s, got %d", path, rec.Code)
+		}
+	}
+
 	// 1. Register with email
 	rec := doReq(t, h, http.MethodPost, "/api/auth/register", "", map[string]string{
 		"email":    "Learner@Example.com",

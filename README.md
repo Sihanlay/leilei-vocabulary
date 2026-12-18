@@ -2,6 +2,8 @@
 
 包含 **macOS 客户端**、**Go + SQLite 云端服务端**（支持 Docker 部署）与 **Android 客户端** 的多端英语单词本。
 
+> 本分支（`feat/web-wordbook-config`）保持 macOS / Go 服务端 / Android 客户端的全部功能不变，并对齐了 `codex/web-wordbook` 的 **API 网关配置** 与 **SQLite 数据库配置**。
+
 ## 目录结构
 
 - `Sources/`、`Tests/`、`build.sh`：macOS 原生应用（Swift + SwiftUI + AppKit）
@@ -10,20 +12,22 @@
 
 ---
 
-## 1. 服务端部署（SQLite + Docker）
+## 1. 服务端部署（对齐 `codex/web-wordbook` 配置）
 
-服务端内置纯 Go SQLite（`modernc.org/sqlite`），支持邮箱注册/登录、单词与分类云端同步，以及可选的 AI 词义解析接口。
+服务端内置纯 Go SQLite（`modernc.org/sqlite`，WAL 模式 + `busy_timeout=5000` + `foreign_keys=ON`），支持邮箱注册/登录、单词与分类云端同步，以及 AI 词义解析接口。
 
 ```bash
 cd server
-docker compose up -d --build
+AI_GATEWAY_TOKEN="你的网关密钥" JWT_SECRET="你的签名密钥" docker compose up -d --build
 ```
 
-常用环境变量（可在 `server/docker-compose.yml` 中配置）：
-- `PORT`：监听端口（默认 `8080`）
-- `DB_PATH`：SQLite 数据库文件路径（默认 `/data/leilei.db`）
+环境变量配置：
+- `PORT`：监听端口（默认 `8080`），健康检查路径为 `GET /healthz`（同时兼容 `/health`）
+- `DATABASE_PATH`：SQLite 数据库文件路径（Docker 默认 `/data/wordbook.sqlite`，本地默认 `./data/wordbook.sqlite`，兼容 `DB_PATH`）
 - `JWT_SECRET`：登录签名密钥（建议在生产环境显式设置）
-- `AI_ENDPOINT` / `AI_API_KEY` / `AI_MODEL`：可选，用于服务端 AI 词义解析
+- `AI_GATEWAY_TOKEN`：AI 网关密钥（兼容 `AI_API_KEY`）
+- `AI_ENDPOINT`：默认 `https://public-ai.ryuryu.fun:8081/v1/chat/completions`
+- `AI_MODEL`：默认 `command-code/deepseek/deepseek-v4-flash`
 
 本地运行服务端单元测试：
 
@@ -39,7 +43,7 @@ go test -v ./...
 使用 Android Studio 打开 `android/` 目录即可同步构建并安装到手机。
 
 ### 主要功能
-- **邮箱注册与登录**：配置服务端地址后，使用邮箱注册或登录个人云端单词本。
+- **邮箱注册与登录**：默认服务端地址为 `https://public-leilei.ryuryu.fun:8081`（可在登录页自由修改），使用邮箱注册或登录个人云端单词本。
 - **多种快捷添加单词方式**：
   1. **划词快捷菜单**：在浏览器或任意应用中长按选中单词，点击系统文本菜单中的 **「添加到累累单词本」**。
   2. **下拉快捷磁贴**：在系统下拉控制中心添加 **「收藏剪贴板单词」** 磁贴，复制单词后下拉点一下即可收藏。

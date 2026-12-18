@@ -15,13 +15,15 @@ WORKDIR /app
 COPY --from=builder /leilei-server /app/leilei-server
 
 RUN mkdir -p /data
-ENV PORT=8080
-ENV DB_PATH=/data/leilei.db
+ENV PORT=8080 \
+    DATABASE_PATH=/data/wordbook.sqlite \
+    AI_ENDPOINT=https://public-ai.ryuryu.fun:8081/v1/chat/completions \
+    AI_MODEL=command-code/deepseek/deepseek-v4-flash
 
 EXPOSE 8080
 VOLUME ["/data"]
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:${PORT}/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:${PORT}/healthz || exit 1
 
 ENTRYPOINT ["/app/leilei-server"]
