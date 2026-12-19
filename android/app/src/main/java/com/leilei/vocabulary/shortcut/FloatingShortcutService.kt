@@ -18,6 +18,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.ImageView
@@ -90,6 +91,7 @@ class FloatingShortcutService : Service() {
         var touchX = 0f
         var touchY = 0f
         var moved = false
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
 
         button.setOnTouchListener { _, event ->
             when (event.action) {
@@ -104,7 +106,8 @@ class FloatingShortcutService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (abs(dx) > 8 || abs(dy) > 8) moved = true
+                    if (!moved && abs(dx) <= touchSlop && abs(dy) <= touchSlop) return@setOnTouchListener true
+                    moved = true
                     params.x = initialX + dx
                     params.y = initialY + dy
                     wm.updateViewLayout(button, params)
@@ -112,7 +115,9 @@ class FloatingShortcutService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        val intent = Intent(this, ClipboardCaptureActivity::class.java).apply {
+                        val held = event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
+                        val target = if (held) ScreenWordActivity::class.java else ClipboardCaptureActivity::class.java
+                        val intent = Intent(this, target).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                         }
                         startActivity(intent)
@@ -165,7 +170,7 @@ class FloatingShortcutService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle("累累单词本快捷按钮运行中")
-            .setContentText("复制单词后点悬浮球「词+」即可收藏")
+            .setContentText("轻点收藏剪贴板，长按松开截图取词")
             .setContentIntent(openPending)
             .addAction(
                 Notification.Action.Builder(null, "立即收藏剪贴板", capturePending).build()
