@@ -1,6 +1,7 @@
 package com.leilei.vocabulary.data
 
 import com.leilei.vocabulary.model.AddWordResult
+import com.leilei.vocabulary.model.AppVersionInfo
 import com.leilei.vocabulary.model.AuthResponse
 import com.leilei.vocabulary.model.AuthUser
 import com.leilei.vocabulary.model.Familiarity
@@ -94,6 +95,16 @@ class ApiClient(private val prefs: AppPreferences) {
     suspend fun deleteCategory(categoryId: String) = withContext(Dispatchers.IO) {
         request("DELETE", "/api/categories/$categoryId")
         Unit
+    }
+
+    suspend fun fetchLatestAppVersion(): AppVersionInfo = withContext(Dispatchers.IO) {
+        val json = request("GET", "/api/app/version", requireAuth = false)
+        AppVersionInfo(
+            versionCode = json.optInt("versionCode", 1),
+            versionName = json.optString("versionName", "1.0.0"),
+            downloadUrl = json.optString("downloadUrl", ""),
+            releaseNotes = json.optString("releaseNotes", "")
+        )
     }
 
     private fun request(

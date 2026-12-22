@@ -1,5 +1,6 @@
 package com.leilei.vocabulary.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,13 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -33,13 +31,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.leilei.vocabulary.R
 import com.leilei.vocabulary.data.ApiClient
 import com.leilei.vocabulary.data.AppPreferences
+import com.leilei.vocabulary.update.AppUpdater
 import kotlinx.coroutines.launch
 
 @Composable
@@ -48,8 +52,8 @@ fun AuthScreen(
     apiClient: ApiClient,
     onAuthenticated: () -> Unit
 ) {
+    val context = LocalContext.current
     var isRegister by remember { mutableStateOf(false) }
-    var serverUrl by remember { mutableStateOf(prefs.serverUrl) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -68,30 +72,13 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(64.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MenuBook,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(16.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "累累单词本",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = if (isRegister) "使用邮箱注册云端单词本" else "登录你的云端单词本",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Image(
+                painter = painterResource(id = R.drawable.app_logo),
+                contentDescription = "累累单词本",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(18.dp))
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -105,15 +92,6 @@ fun AuthScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    OutlinedTextField(
-                        value = serverUrl,
-                        onValueChange = { serverUrl = it },
-                        label = { Text("服务端地址") },
-                        placeholder = { Text("https://your-server.com") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
@@ -146,7 +124,6 @@ fun AuthScreen(
                     Button(
                         onClick = {
                             errorMessage = null
-                            prefs.serverUrl = serverUrl
                             loading = true
                             scope.launch {
                                 try {
@@ -165,7 +142,7 @@ fun AuthScreen(
                                 }
                             }
                         },
-                        enabled = !loading && email.isNotBlank() && password.length >= 6 && serverUrl.isNotBlank(),
+                        enabled = !loading && email.isNotBlank() && password.length >= 6,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
@@ -201,6 +178,13 @@ fun AuthScreen(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "v${AppUpdater.currentVersionName(context)} (Build ${AppUpdater.currentVersionCode(context)})",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

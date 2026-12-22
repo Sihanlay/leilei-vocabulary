@@ -2,11 +2,16 @@ package main
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -17,6 +22,7 @@ type Server struct {
 	aiEndpoint string
 	aiAPIKey   string
 	aiModel    string
+	apkPath    string
 }
 
 type WordExample struct {
@@ -51,6 +57,9 @@ func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.handleHealth)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /api/app/version", s.handleAppVersion)
+	mux.HandleFunc("GET /api/app/download", s.handleAppDownload)
+	mux.HandleFunc("POST /api/app/upload", s.handleAppUpload)
 
 	mux.HandleFunc("POST /api/auth/register", s.handleRegister)
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
@@ -89,6 +98,141 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+type appVersionMeta struct {
+	VersionCode  int    `json:"versionCode"`
+	VersionName  string `json:"versionName"`
+	DownloadURL  string `json:"downloadUrl"`
+	ReleaseNotes string `json:"releaseNotes"`
+}
+
+func (s *Server) resolvedAPKPath() string {
+	if s.apkPath != "" {
+		return s.apkPath
+	}
+	return "/data/leilei-vocabulary.apk"
+}
+
+func (s *Server) versionMetaPath() string {
+	return filepath.Join(filepath.Dir(s.resolvedAPKPath()), "app_version.json")
+}
+
+func (s *Server) handleAppVersion(w http.ResponseWriter, r *http.Request) {
+	versionCode, _ := strconv.Atoi(envOrDefault("ANDROID_VERSION_CODE", "2"))
+	versionName := envOrDefault("ANDROID_VERSION_NAME", "1.1.0")
+	releaseNotes := envOrDefault("ANDROID_RELEASE_NOTES", "优化图标比例与发音体验，新增应用内自动更新。")
+	downloadURL := os.Getenv("ANDROID_APK_URL")
+
+	if raw, err := os.ReadFile(s.versionMetaPath()); err == nil {
+		var saved appVersionMeta
+		if json.Unmarshal(raw, &saved) == nil {
+			if saved.VersionCode > 0 {
+				versionCode = saved.VersionCode
+			}
+			if saved.VersionName != "" {
+				versionName = saved.VersionName
+			}
+			if saved.ReleaseNotes != "" {
+				releaseNotes = saved.ReleaseNotes
+			}
+			if saved.DownloadURL != "" {
+				downloadURL = saved.DownloadURL
+			}
+		}
+	}
+
+	if downloadURL == "" {
+		if _, err := os.Stat(s.resolvedAPKPath()); err == nil {
+			downloadURL = "/api/app/download"
+		}
+	}
+	writeJSON(w, http.StatusOK, appVersionMeta{
+		VersionCode:  versionCode,
+		VersionName:  versionName,
+		DownloadURL:  downloadURL,
+		ReleaseNotes: releaseNotes,
+	})
+}
+
+func (s *Server) handleAppDownload(w http.ResponseWriter, r *http.Request) {
+	apkPath := s.resolvedAPKPath()
+	if _, err := os.Stat(apkPath); err != nil {
+		writeError(w, http.StatusNotFound, "暂无可下载的安装包")
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.android.package-archive")
+	w.Header().Set("Content-Disposition", `attachment; filename="leilei-vocabulary.apk"`)
+	http.ServeFile(w, r, apkPath)
+}
+
+func (s *Server) handleAppUpload(w http.ResponseWriter, r *http.Request) {
+	expected := firstNonEmptyEnv("APP_UPLOAD_TOKEN", "AI_GATEWAY_TOKEN", "")
+	if expected == "" {
+		writeError(w, http.StatusServiceUnavailable, "服务端未配置上传密钥")
+		return
+	}
+	got := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+	if subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
+		writeError(w, http.StatusUnauthorized, "上传鉴权失败")
+		return
+	}
+
+	if err := r.ParseMultipartForm(128 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "解析上传表单失败")
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "缺少安装包 file 字段")
+		return
+	}
+	defer file.Close()
+
+	versionCode, err := strconv.Atoi(strings.TrimSpace(r.FormValue("versionCode")))
+	if err != nil || versionCode <= 0 {
+		writeError(w, http.StatusBadRequest, "versionCode 必须是正整数")
+		return
+	}
+	versionName := strings.TrimSpace(r.FormValue("versionName"))
+	if versionName == "" {
+		versionName = fmt.Sprintf("1.0.%d", versionCode)
+	}
+	releaseNotes := strings.TrimSpace(r.FormValue("releaseNotes"))
+
+	apkPath := s.resolvedAPKPath()
+	if err := os.MkdirAll(filepath.Dir(apkPath), 0o755); err != nil {
+		writeError(w, http.StatusInternalServerError, "创建目录失败")
+		return
+	}
+	tmpPath := apkPath + ".tmp"
+	dst, err := os.Create(tmpPath)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "写入安装包失败")
+		return
+	}
+	if _, err := io.Copy(dst, io.LimitReader(file, 128<<20)); err != nil {
+		_ = dst.Close()
+		_ = os.Remove(tmpPath)
+		writeError(w, http.StatusInternalServerError, "保存安装包失败")
+		return
+	}
+	_ = dst.Close()
+	if err := os.Rename(tmpPath, apkPath); err != nil {
+		_ = os.Remove(tmpPath)
+		writeError(w, http.StatusInternalServerError, "替换安装包失败")
+		return
+	}
+
+	meta := appVersionMeta{
+		VersionCode:  versionCode,
+		VersionName:  versionName,
+		DownloadURL:  "/api/app/download",
+		ReleaseNotes: releaseNotes,
+	}
+	rawMeta, _ := json.Marshal(meta)
+	_ = os.WriteFile(s.versionMetaPath(), rawMeta, 0o644)
+	writeJSON(w, http.StatusOK, meta)
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {

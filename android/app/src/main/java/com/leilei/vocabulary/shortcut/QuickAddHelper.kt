@@ -8,9 +8,15 @@ import com.leilei.vocabulary.data.ApiClient
 import com.leilei.vocabulary.data.AppPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 object QuickAddHelper {
+    private val _wordSavedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val wordSavedEvents: SharedFlow<Unit> = _wordSavedEvents.asSharedFlow()
+
     fun saveWord(context: Context, rawText: String?, onComplete: (() -> Unit)? = null) {
         val appContext = context.applicationContext
         val text = rawText?.trim().orEmpty()
@@ -31,6 +37,7 @@ object QuickAddHelper {
         CoroutineScope(Dispatchers.IO).launch {
             val message = try {
                 val res = apiClient.addWord(text)
+                _wordSavedEvents.tryEmit(Unit)
                 if (res.status == "added") {
                     "已添加到累累单词本：${res.word.text}"
                 } else {

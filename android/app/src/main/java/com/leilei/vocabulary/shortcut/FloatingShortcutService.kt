@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -17,9 +18,12 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
-import android.widget.TextView
+import android.widget.ImageView
 import com.leilei.vocabulary.MainActivity
+import com.leilei.vocabulary.R
 import kotlin.math.abs
 
 class FloatingShortcutService : Service() {
@@ -47,15 +51,18 @@ class FloatingShortcutService : Service() {
         windowManager = wm
 
         val sizePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, resources.displayMetrics).toInt()
-        val button = TextView(this).apply {
-            text = "词+"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            elevation = 8f
-            background = GradientDrawable().apply {
+        val button = ImageView(this).apply {
+            setImageResource(R.drawable.app_logo)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            elevation = 10f
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            foreground = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#61457B"))
                 setStroke(3, Color.parseColor("#DDC3F5"))
             }
         }
@@ -84,6 +91,7 @@ class FloatingShortcutService : Service() {
         var touchX = 0f
         var touchY = 0f
         var moved = false
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
 
         button.setOnTouchListener { _, event ->
             when (event.action) {
@@ -98,7 +106,8 @@ class FloatingShortcutService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
-                    if (abs(dx) > 8 || abs(dy) > 8) moved = true
+                    if (!moved && abs(dx) <= touchSlop && abs(dy) <= touchSlop) return@setOnTouchListener true
+                    moved = true
                     params.x = initialX + dx
                     params.y = initialY + dy
                     wm.updateViewLayout(button, params)
@@ -106,7 +115,9 @@ class FloatingShortcutService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        val intent = Intent(this, ClipboardCaptureActivity::class.java).apply {
+                        val held = event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
+                        val target = if (held) ScreenWordActivity::class.java else ClipboardCaptureActivity::class.java
+                        val intent = Intent(this, target).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                         }
                         startActivity(intent)
@@ -159,7 +170,7 @@ class FloatingShortcutService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle("累累单词本快捷按钮运行中")
-            .setContentText("复制单词后点悬浮球「词+」即可收藏")
+            .setContentText("轻点收藏剪贴板，长按松开截图取词")
             .setContentIntent(openPending)
             .addAction(
                 Notification.Action.Builder(null, "立即收藏剪贴板", capturePending).build()
