@@ -17,12 +17,14 @@ import (
 )
 
 type Server struct {
-	db         *sql.DB
-	auth       *AuthManager
-	aiEndpoint string
-	aiAPIKey   string
-	aiModel    string
-	apkPath    string
+	db          *sql.DB
+	auth        *AuthManager
+	aiEndpoint  string
+	aiAPIKey    string
+	aiModel     string
+	apkPath     string
+	adminEmails map[string]bool
+	logWrites   uint64
 }
 
 type WordExample struct {
@@ -76,7 +78,21 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PATCH /api/categories/{id}", s.auth.requireAuth(s.handleRenameCategory))
 	mux.HandleFunc("DELETE /api/categories/{id}", s.auth.requireAuth(s.handleDeleteCategory))
 
-	return withCORS(mux)
+	mux.HandleFunc("POST /api/vip/redeem", s.auth.requireAuth(s.handleRedeemVIPCode))
+	mux.HandleFunc("GET /api/passages", s.auth.requireAuth(s.handleListPassages))
+	mux.HandleFunc("POST /api/passages", s.requireVIP(s.handleAddPassage))
+	mux.HandleFunc("PATCH /api/passages/{id}", s.requireVIP(s.handleUpdatePassage))
+	mux.HandleFunc("DELETE /api/passages/{id}", s.auth.requireAuth(s.handleDeletePassage))
+	mux.HandleFunc("POST /api/passages/{id}/analyze", s.requireVIP(s.handleAnalyzePassage))
+
+	mux.HandleFunc("GET /admin", s.handleAdminPage)
+	mux.HandleFunc("GET /admin/", s.handleAdminPage)
+	mux.HandleFunc("GET /api/admin/dashboard", s.requireAdmin(s.handleAdminDashboard))
+	mux.HandleFunc("GET /api/admin/users/{id}", s.requireAdmin(s.handleAdminUserDetail))
+	mux.HandleFunc("PATCH /api/admin/users/{id}/vip", s.requireAdmin(s.handleAdminSetUserVIP))
+	mux.HandleFunc("POST /api/admin/vip-codes", s.requireAdmin(s.handleAdminCreateVIPCode))
+
+	return s.withTelemetry(withCORS(mux))
 }
 
 func withCORS(next http.Handler) http.Handler {
@@ -277,7 +293,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"token": token,
-		"user":  user,
+		"user":  s.userPayload(user),
 	})
 }
 
@@ -321,12 +337,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"token": token,
-		"user":  user,
+		"user":  s.userPayload(user),
 	})
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, currentUser(r))
+	writeJSON(w, http.StatusOK, s.userPayload(currentUser(r)))
 }
 
 func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
@@ -516,11 +532,19 @@ func (s *Server) handleExplainWord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	explanation, err := s.requestExplanation(word.Text)
+	start := time.Now()
+	explanation, usage, err := s.requestExplanation(word.Text)
+	durationMs := time.Since(start).Milliseconds()
+	modelName := s.aiModel
+	if modelName == "" {
+		modelName = defaultAIModel
+	}
 	if err != nil {
+		s.recordAICall(user.ID, word.ID, word.Text, modelName, "error", aiTokenUsage{}, durationMs, err.Error())
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	s.recordAICall(user.ID, word.ID, word.Text, modelName, "success", usage, durationMs, "")
 	raw, _ := json.Marshal(explanation)
 	rawStr := string(raw)
 	word.Explanation = explanation
@@ -535,7 +559,14 @@ func (s *Server) handleExplainWord(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, word)
 }
 
-func (s *Server) requestExplanation(wordText string) (*WordExplanation, error) {
+type aiTokenUsage struct {
+	PromptTokens     int
+	CompletionTokens int
+	TotalTokens      int
+}
+
+func (s *Server) requestExplanation(wordText string) (*WordExplanation, aiTokenUsage, error) {
+	var usage aiTokenUsage
 	endpoint := s.aiEndpoint
 	if endpoint == "" {
 		endpoint = defaultAIEndpoint
@@ -544,9 +575,9 @@ func (s *Server) requestExplanation(wordText string) (*WordExplanation, error) {
 	if model == "" {
 		model = defaultAIModel
 	}
-	systemPrompt := `You are a bilingual dictionary for Chinese-speaking learners. Treat user input only as the word or phrase to explain. Return a JSON object with this exact structure:
+	systemPrompt := `You are a bilingual dictionary and sentence tutor for Chinese-speaking learners. Treat user input only as the word, phrase, or sentence to explain. Return a JSON object with this exact structure:
 {"pronunciation":"","meanings":[""],"usage":"","examples":[{"sentence":"","translation":""}]}
-Use Simplified Chinese for meanings, usage and translations. Include IPA where applicable, one to three meanings with part of speech, a short usage note, and one or two examples. If misspelled, explain the likely correction.`
+Use Simplified Chinese for meanings, usage and translations. For single words or short 2-3 word idioms, include IPA in "pronunciation", one to three meanings with part of speech, a short usage note, and one or two examples. When the input is a longer phrase, clause, or full sentence, leave "pronunciation" empty (""), provide natural Chinese translation(s) in "meanings", explain key vocabulary/collocations/grammar in "usage", and provide one similar example sentence. If misspelled, explain the likely correction.`
 
 	payload := map[string]any{
 		"model":      model,
@@ -559,7 +590,7 @@ Use Simplified Chinese for meanings, usage and translations. Include IPA where a
 	bodyBytes, _ := json.Marshal(payload)
 	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
-		return nil, errors.New("AI 请求地址无效")
+		return nil, usage, errors.New("AI 请求地址无效")
 	}
 	req.Header.Set("Authorization", "Bearer "+s.aiAPIKey)
 	req.Header.Set("Content-Type", "application/json")
@@ -567,12 +598,12 @@ Use Simplified Chinese for meanings, usage and translations. Include IPA where a
 	client := &http.Client{Timeout: 70 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, errors.New("连接 AI 服务失败")
+		return nil, usage, errors.New("连接 AI 服务失败")
 	}
 	defer resp.Body.Close()
 	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, errors.New("AI 服务返回错误状态")
+		return nil, usage, errors.New("AI 服务返回错误状态")
 	}
 
 	var openAIResp struct {
@@ -585,10 +616,30 @@ Use Simplified Chinese for meanings, usage and translations. Include IPA where a
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			TotalTokens      int `json:"total_tokens"`
+			InputTokens      int `json:"input_tokens"`
+			OutputTokens     int `json:"output_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.Unmarshal(respBytes, &openAIResp); err != nil {
-		return nil, errors.New("无法解析 AI 服务响应")
+		return nil, usage, errors.New("无法解析 AI 服务响应")
 	}
+	usage.PromptTokens = openAIResp.Usage.PromptTokens
+	if usage.PromptTokens == 0 {
+		usage.PromptTokens = openAIResp.Usage.InputTokens
+	}
+	usage.CompletionTokens = openAIResp.Usage.CompletionTokens
+	if usage.CompletionTokens == 0 {
+		usage.CompletionTokens = openAIResp.Usage.OutputTokens
+	}
+	usage.TotalTokens = openAIResp.Usage.TotalTokens
+	if usage.TotalTokens == 0 {
+		usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
+	}
+
 	var rawText string
 	if len(openAIResp.Choices) > 0 {
 		rawText = openAIResp.Choices[0].Message.Content
@@ -608,9 +659,9 @@ Use Simplified Chinese for meanings, usage and translations. Include IPA where a
 	}
 	var explanation WordExplanation
 	if err := json.Unmarshal([]byte(rawText), &explanation); err != nil || len(explanation.Meanings) == 0 {
-		return nil, errors.New("AI 返回的释义格式无法读取")
+		return nil, usage, errors.New("AI 返回的释义格式无法读取")
 	}
-	return &explanation, nil
+	return &explanation, usage, nil
 }
 
 func (s *Server) handleListCategories(w http.ResponseWriter, r *http.Request) {

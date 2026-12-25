@@ -12,36 +12,55 @@ import android.graphics.Outline
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.widget.ImageView
+import android.widget.Toast
 import com.leilei.vocabulary.MainActivity
 import com.leilei.vocabulary.R
+import com.leilei.vocabulary.data.AppPreferences
 import kotlin.math.abs
 
 class FloatingShortcutService : Service() {
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var floatingView: View? = null
+    private var capturing = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         startForeground(NOTIFICATION_ID, buildNotification())
         showFloatingButton()
     }
 
     override fun onDestroy() {
+        if (instance === this) {
+            instance = null
+        }
+        mainHandler.removeCallbacksAndMessages(null)
         floatingView?.let { windowManager?.removeView(it) }
         floatingView = null
+        ScreenWordService.stopActive(this)
         super.onDestroy()
+    }
+
+    fun setBubbleVisible(visible: Boolean) {
+        mainHandler.post {
+            floatingView?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     private fun showFloatingButton() {
@@ -55,6 +74,7 @@ class FloatingShortcutService : Service() {
             setImageResource(R.drawable.app_logo)
             scaleType = ImageView.ScaleType.CENTER_CROP
             elevation = 10f
+            isHapticFeedbackEnabled = true
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
@@ -91,7 +111,15 @@ class FloatingShortcutService : Service() {
         var touchX = 0f
         var touchY = 0f
         var moved = false
+        var longPressTriggered = false
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val longPressRunnable = Runnable {
+            if (!moved && !longPressTriggered) {
+                longPressTriggered = true
+                button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                triggerScreenWordCapture()
+            }
+        }
 
         button.setOnTouchListener { _, event ->
             when (event.action) {
@@ -101,27 +129,38 @@ class FloatingShortcutService : Service() {
                     touchX = event.rawX
                     touchY = event.rawY
                     moved = false
+                    longPressTriggered = false
+                    button.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90L).start()
+                    mainHandler.postDelayed(longPressRunnable, 360L)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (longPressTriggered) return@setOnTouchListener true
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
                     if (!moved && abs(dx) <= touchSlop && abs(dy) <= touchSlop) return@setOnTouchListener true
                     moved = true
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    button.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
                     params.x = initialX + dx
                     params.y = initialY + dy
                     wm.updateViewLayout(button, params)
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        val held = event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
-                        val target = if (held) ScreenWordActivity::class.java else ClipboardCaptureActivity::class.java
-                        val intent = Intent(this, target).apply {
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    button.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
+                    if (!moved && !longPressTriggered) {
+                        val intent = Intent(this, ClipboardCaptureActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                         }
                         startActivity(intent)
                     }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    button.animate().scaleX(1f).scaleY(1f).setDuration(90L).start()
                     true
                 }
                 else -> false
@@ -130,6 +169,65 @@ class FloatingShortcutService : Service() {
 
         floatingView = button
         wm.addView(button, params)
+    }
+
+    private fun triggerScreenWordCapture() {
+        if (capturing) return
+        if (AppPreferences(this).authToken.isNullOrBlank()) {
+            Toast.makeText(this, "请先打开累累单词本并登录", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val a11y = ScreenWordAccessibilityService.instance
+        if (a11y != null && ScreenWordAccessibilityService.canCapture()) {
+            capturing = true
+            floatingView?.visibility = View.INVISIBLE
+            // Wait 2 frames (~45ms) so the floating bubble disappears completely from the screenshot
+            mainHandler.postDelayed({
+                a11y.captureScreen { result, error ->
+                    capturing = false
+                    if (result != null) {
+                        ScreenCaptureHolder.store(result)
+                        openOverlayActivity(preCaptured = true)
+                    } else {
+                        floatingView?.visibility = View.VISIBLE
+                        Toast.makeText(this, error ?: "页面取词失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }, 45L)
+            return
+        }
+
+        val activeProjection = ScreenWordService.activeInstance
+        if (activeProjection != null && ScreenWordService.hasActiveSession()) {
+            capturing = true
+            floatingView?.visibility = View.INVISIBLE
+            mainHandler.postDelayed({
+                activeProjection.captureFromActiveSession { result, error ->
+                    capturing = false
+                    if (result != null) {
+                        ScreenCaptureHolder.store(result)
+                        openOverlayActivity(preCaptured = true)
+                    } else {
+                        floatingView?.visibility = View.VISIBLE
+                        Toast.makeText(this, error ?: "页面取词失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }, 45L)
+            return
+        }
+
+        // First-time fallback when Accessibility isn't enabled yet: request full-screen MediaProjection once
+        floatingView?.visibility = View.INVISIBLE
+        openOverlayActivity(preCaptured = false)
+    }
+
+    private fun openOverlayActivity(preCaptured: Boolean) {
+        val intent = Intent(this, ScreenWordActivity::class.java).apply {
+            putExtra(ScreenWordActivity.EXTRA_PRE_CAPTURED, preCaptured)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        startActivity(intent)
     }
 
     private fun buildNotification(): Notification {
@@ -170,7 +268,7 @@ class FloatingShortcutService : Service() {
         return builder
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setContentTitle("累累单词本快捷按钮运行中")
-            .setContentText("轻点收藏剪贴板，长按松开截图取词")
+            .setContentText("轻点收藏剪贴板，长按即刻读取当前页面文字")
             .setContentIntent(openPending)
             .addAction(
                 Notification.Action.Builder(null, "立即收藏剪贴板", capturePending).build()
@@ -183,6 +281,10 @@ class FloatingShortcutService : Service() {
         private const val CHANNEL_ID = "leilei_floating_shortcut"
         private const val NOTIFICATION_ID = 1001
 
+        @Volatile
+        var instance: FloatingShortcutService? = null
+            private set
+
         fun start(context: Context) {
             val intent = Intent(context, FloatingShortcutService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -194,6 +296,7 @@ class FloatingShortcutService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingShortcutService::class.java))
+            ScreenWordService.stopActive(context)
         }
     }
 }

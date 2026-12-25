@@ -32,12 +32,13 @@ func main() {
 	}
 
 	srv := &Server{
-		db:         db,
-		auth:       auth,
-		aiEndpoint: firstNonEmptyEnv("AI_ENDPOINT", "", defaultAIEndpoint),
-		aiAPIKey:   firstNonEmptyEnv("AI_GATEWAY_TOKEN", "AI_API_KEY", ""),
-		aiModel:    firstNonEmptyEnv("AI_MODEL", "", defaultAIModel),
-		apkPath:    envOrDefault("ANDROID_APK_PATH", "/data/leilei-vocabulary.apk"),
+		db:          db,
+		auth:        auth,
+		aiEndpoint:  firstNonEmptyEnv("AI_ENDPOINT", "", defaultAIEndpoint),
+		aiAPIKey:    firstNonEmptyEnv("AI_GATEWAY_TOKEN", "AI_API_KEY", ""),
+		aiModel:     firstNonEmptyEnv("AI_MODEL", "", defaultAIModel),
+		apkPath:     envOrDefault("ANDROID_APK_PATH", "/data/leilei-vocabulary.apk"),
+		adminEmails: parseAdminEmails(os.Getenv("ADMIN_EMAILS")),
 	}
 
 	httpServer := &http.Server{

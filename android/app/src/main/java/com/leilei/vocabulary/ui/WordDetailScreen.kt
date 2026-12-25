@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.leilei.vocabulary.data.ApiClient
@@ -93,7 +94,7 @@ fun WordDetailScreen(
                     IconButton(onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("word", word.text))
-                        Toast.makeText(context, "已复制 ${word.text}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
                     }) {
                         Icon(Icons.Default.ContentCopy, contentDescription = "复制")
                     }
@@ -112,15 +113,31 @@ fun WordDetailScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            val len = word.text.length
+            val titleSize = when {
+                len <= 18 -> 34.sp
+                len <= 45 -> 23.sp
+                len <= 100 -> 18.5.sp
+                else -> 16.sp
+            }
+            val titleLineHeight = when {
+                len <= 18 -> 40.sp
+                len <= 45 -> 31.sp
+                len <= 100 -> 26.sp
+                else -> 24.sp
+            }
+            val pron = word.explanation?.pronunciation.orEmpty().trim()
+            val showPron = pron.isNotBlank() && !(len > 36 && pron.length > 36)
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = word.text,
-                    fontSize = 36.sp,
+                    fontSize = titleSize,
+                    lineHeight = titleLineHeight,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.Medium
                 )
-                val pron = word.explanation?.pronunciation.orEmpty()
-                if (pron.isNotBlank()) {
+                if (showPron) {
                     Text(pron, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -258,9 +275,10 @@ fun WordDetailScreen(
     }
 
     if (confirmDelete) {
+        val preview = if (word.text.length > 34) word.text.take(34) + "…" else word.text
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("删除「${word.text}」？") },
+            title = { Text("删除「$preview」？", maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = { Text("删除后将从云端单词本移除。") },
             confirmButton = {
                 TextButton(onClick = {

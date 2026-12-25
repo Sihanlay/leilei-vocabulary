@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -296,23 +297,41 @@ fun StudyScreen(
                             }
                         }
 
+                        val promptLen = currentWord.text.length
+                        val promptFontSize = when {
+                            promptLen <= 18 -> 34.sp
+                            promptLen <= 45 -> 22.sp
+                            promptLen <= 100 -> 17.5.sp
+                            else -> 15.5.sp
+                        }
+                        val promptLineHeight = when {
+                            promptLen <= 18 -> 40.sp
+                            promptLen <= 45 -> 30.sp
+                            promptLen <= 100 -> 25.sp
+                            else -> 22.sp
+                        }
+                        val pron = currentWord.explanation?.pronunciation.orEmpty().trim()
+                        val showPron = pron.isNotBlank() && !(promptLen > 36 && pron.length > 36)
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                                .heightIn(max = 180.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = currentWord.text,
-                                fontSize = 36.sp,
+                                fontSize = promptFontSize,
+                                lineHeight = promptLineHeight,
                                 fontFamily = FontFamily.Serif,
                                 fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
+                                textAlign = if (promptLen > 36) TextAlign.Start else TextAlign.Center
                             )
-                            val pron = currentWord.explanation?.pronunciation.orEmpty()
-                            if (pron.isNotBlank()) {
+                            if (showPron) {
                                 Spacer(Modifier.height(6.dp))
-                                Text(pron, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(pron, fontSize = 14.sp, color = MaterialTheme.colorScheme.primary)
                             }
                         }
 

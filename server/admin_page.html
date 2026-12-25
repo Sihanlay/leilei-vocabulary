@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>累累单词本 · 管理员控制台</title>
+<style>
+  :root {
+    --bg: #F6F4EF;
+    --surface: #FFFFFF;
+    --surface-soft: #EFECE5;
+    --ink: #1F1B24;
+    --muted: #6E6778;
+    --line: #E3DEC3;
+    --border: #E5E0D8;
+    --accent: #61457B;
+    --accent-soft: rgba(97, 69, 123, 0.11);
+    --green: #2A7B55;
+    --green-soft: rgba(42, 123, 85, 0.12);
+    --amber: #B36A1E;
+    --amber-soft: rgba(179, 106, 30, 0.12);
+    --red: #C03A3A;
+    --red-soft: rgba(192, 58, 58, 0.12);
+    --shadow: 0 6px 24px rgba(31, 27, 36, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15121A;
+      --surface: #1F1A26;
+      --surface-soft: #2A2333;
+      --ink: #F3EFF8;
+      --muted: #A79EB5;
+      --border: #332B3E;
+      --accent: #C7A4EA;
+      --accent-soft: rgba(199, 164, 234, 0.15);
+      --green: #62C895;
+      --green-soft: rgba(98, 200, 149, 0.15);
+      --amber: #F0AA59;
+      --amber-soft: rgba(240, 170, 89, 0.15);
+      --red: #F07575;
+      --red-soft: rgba(240, 117, 117, 0.15);
+      --shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .hidden { display: none !important; }
+  button, input { font-family: inherit; }
+
+  /* Login View */
+  .login-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+  }
+  .login-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+  .login-card h1 { font-size: 22px; margin-bottom: 6px; }
+  .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%;
+    padding: 11px 16px;
+    border: none;
+    border-radius: 10px;
+    background: #61457B;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primary:hover { opacity: 0.92; }
+  .err-msg { color: var(--red); font-size: 13px; margin-bottom: 12px; }
+
+  /* Dashboard Layout */
+  .container { max-width: 1260px; margin: 0 auto; padding: 22px 20px 56px; }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+  }
+  .pill.warn { background: var(--amber-soft); color: var(--amber); }
+  .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .meta-time { font-size: 12px; color: var(--muted); }
+  .btn-ghost {
+    padding: 7px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .btn-ghost.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 960px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .kpi-value { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+
+  /* Trend Charts Grid */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .panel-title { font-size: 15px; font-weight: 700; }
+  .panel-sub { font-size: 12px; color: var(--muted); }
+
+  .bars-wrap {
+    height: 164px;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    padding-top: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .bar-col {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    position: relative;
+    cursor: default;
+  }
+  .bar-fill {
+    width: 100%;
+    max-width: 26px;
+    border-radius: 6px 6px 2px 2px;
+    background: var(--accent);
+    min-height: 3px;
+    transition: height 0.25s ease, opacity 0.15s;
+  }
+  .bar-fill.ai { background: var(--green); }
+  .bar-col:hover .bar-fill { opacity: 0.78; }
+  .bar-num { font-size: 10px; color: var(--muted); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
+  .bar-labels { display: flex; gap: 6px; margin-top: 6px; }
+  .bar-lbl { flex: 1; text-align: center; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab-btn {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: #61457B;
+    border-color: #61457B;
+    color: #fff;
+  }
+
+  /* Tables */
+  .search-input {
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    min-width: 220px;
+    outline: none;
+  }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th { font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--surface-soft); }
+  td.wrap-cell { white-space: normal; max-width: 280px; word-break: break-word; }
+  tr:last-child td { border-bottom: none; }
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .tag-admin { background: var(--accent-soft); color: var(--accent); }
+  .tag-ok { background: var(--green-soft); color: var(--green); }
+  .tag-err { background: var(--red-soft); color: var(--red); }
+  .tag-warn { background: var(--amber-soft); color: var(--amber); }
+
+  .route-row { margin-bottom: 12px; }
+  .route-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .route-track { height: 8px; background: var(--surface-soft); border-radius: 999px; overflow: hidden; }
+  .route-bar { height: 100%; background: var(--accent); border-radius: 999px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.48);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 100;
+  }
+  .modal-card {
+    width: 100%; max-width: 640px; max-height: 82vh;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 22px;
+    overflow-y: auto;
+    box-shadow: var(--shadow);
+  }
+  .word-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .word-chip {
+    padding: 6px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-wrap hidden">
+  <div class="login-card">
+    <span class="login-badge">ADMIN CONSOLE</span>
+    <h1>累累单词本 · 管理端</h1>
+    <p>请使用管理员账号登录，查看全站用户数据、访问流量与 AI 调用统计。</p>
+    <div id="loginErr" class="err-msg hidden"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label>管理员邮箱</label>
+        <input id="emailInput" type="email" required placeholder="admin@example.com" autocomplete="username" />
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="pwdInput" type="password" required placeholder="请输入登录密码" autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">登录管理后台</button>
+    </form>
+  </div>
+</div>
+
+<div id="appView" class="container hidden">
+  <header class="topbar">
+    <div class="brand">
+      <h1>累累单词本 · 管理控制台</h1>
+      <span id="aiBadge" class="pill">AI 网关检测中</span>
+    </div>
+    <div class="actions">
+      <span id="updatedAt" class="meta-time"></span>
+      <button id="autoRefreshBtn" class="btn-ghost active" onclick="toggleAutoRefresh()">自动刷新: 开</button>
+      <button class="btn-ghost" onclick="loadDashboard()">立即刷新</button>
+      <button class="btn-ghost" onclick="logout()">退出</button>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label"><span>注册用户</span><span>USERS</span></div>
+      <div class="kpi-value" id="kpiUsers">-</div>
+      <div class="kpi-sub" id="kpiUsersSub">-</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>累计访问量 (PV)</span><span>TRAFFIC</span></div>
+      <div class="kpi-value" id="kpiVisits">-</div>
+      <div class="kpi-sub" id="kpiVisitsSub">-</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>AI 解析调用量</span><span>AI CALLS</span></div>
+      <div class="kpi-value" id="kpiAiCalls">-</div>
+      <div class="kpi-sub" id="kpiAiCallsSub">-</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>AI Token 消耗 / 词库</span><span>TOKENS & WORDS</span></div>
+      <div class="kpi-value" id="kpiTokens">-</div>
+      <div class="kpi-sub" id="kpiTokensSub">-</div>
+    </div>
+  </section>
+
+  <section class="chart-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">近 14 天访问流量趋势</div>
+          <div class="panel-sub">每日 API 请求量 (PV) · 悬停查看独立 IP 与活跃用户</div>
+        </div>
+      </div>
+      <div id="pvBars" class="bars-wrap"></div>
+      <div id="pvLabels" class="bar-labels"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">近 14 天 AI 调用趋势</div>
+          <div class="panel-sub">每日大模型解析次数 · 悬停查看当日 Token 消耗</div>
+        </div>
+      </div>
+      <div id="aiBars" class="bars-wrap"></div>
+      <div id="aiLabels" class="bar-labels"></div>
+    </div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="usersTab" onclick="switchTab('usersTab', this)">用户与 VIP 管理</button>
+    <button class="tab-btn" data-tab="vipCodesTab" onclick="switchTab('vipCodesTab', this)">VIP 兑换码</button>
+    <button class="tab-btn" data-tab="trafficTab" onclick="switchTab('trafficTab', this)">访问量与接口热度</button>
+    <button class="tab-btn" data-tab="aiTab" onclick="switchTab('aiTab', this)">AI 调用明细</button>
+  </nav>
+
+  <!-- Tab 1: Users -->
+  <section id="usersTab" class="panel">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">用户数据与 VIP 权限管理</div>
+        <div class="panel-sub">可一键为用户开通/取消 VIP（解锁整篇短文收集与 AI 深度精读功能）</div>
+      </div>
+      <input id="userSearch" class="search-input" placeholder="搜索用户邮箱..." oninput="renderUsers()" />
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>用户邮箱 / 身份</th>
+            <th>词条 / 短文数</th>
+            <th>访问次数</th>
+            <th>AI 调用 / Tokens</th>
+            <th>最近活跃时间</th>
+            <th>最近 IP</th>
+            <th>注册时间</th>
+            <th>管理操作</th>
+          </tr>
+        </thead>
+        <tbody id="usersTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Tab 1.5: VIP Codes -->
+  <section id="vipCodesTab" class="panel hidden">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">VIP 兑换码生成与记录</div>
+        <div class="panel-sub">生成的兑换码可发给用户在 App「短文精读 👑」弹窗内直接激活 VIP</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-ghost" onclick="createVipCodes(30)">+ 生成 30 天码</button>
+        <button class="btn-ghost" onclick="createVipCodes(365)">+ 生成 1 年码</button>
+        <button class="btn-ghost active" onclick="createVipCodes(0)">+ 生成永久 VIP 码</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>兑换码 (点击复制)</th>
+            <th>有效期</th>
+            <th>状态</th>
+            <th>使用用户</th>
+            <th>兑换时间</th>
+            <th>创建时间</th>
+          </tr>
+        </thead>
+        <tbody id="vipCodesTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Tab 2: Traffic -->
+  <section id="trafficTab" class="hidden">
+    <div class="panel" style="margin-bottom: 16px;">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">近 30 天功能接口访问分布</div>
+          <div class="panel-sub">已自动剔除容器健康检查 (/healthz) 与管理后台自身轮询请求</div>
+        </div>
+      </div>
+      <div id="routesBox"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">最近 40 条实时访问流水</div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>用户</th>
+              <th>功能分组</th>
+              <th>请求路径</th>
+              <th>状态码</th>
+              <th>耗时</th>
+              <th>来源 IP</th>
+            </tr>
+          </thead>
+          <tbody id="accessTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 3: AI Calls -->
+  <section id="aiTab" class="panel hidden">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title">最近 40 条 AI 解析调用记录</div>
+        <div class="panel-sub">记录每次大模型词义/长短句解析的耗时、Token 用量与异常原因</div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>用户</th>
+            <th>解析词条 / 长短句</th>
+            <th>状态</th>
+            <th>Tokens (输入 / 输出 / 合计)</th>
+            <th>耗时</th>
+            <th>模型</th>
+          </tr>
+        </thead>
+        <tbody id="aiTbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div id="userModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeModal()">
+  <div class="modal-card">
+    <div class="panel-head">
+      <div>
+        <div class="panel-title" id="modalTitle">用户详情</div>
+        <div class="panel-sub" id="modalSub"></div>
+      </div>
+      <button class="btn-ghost" onclick="closeModal()">关闭</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const TOKEN_KEY = 'leilei_admin_jwt';
+let dashData = null;
+let autoTimer = null;
+let autoEnabled = true;
+
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtNum(n) {
+  return Number(n || 0).toLocaleString('zh-CN');
+}
+
+function fmtTime(ms) {
+  if (!ms) return '-';
+  const d = new Date(ms);
+  const pad = v => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function getToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
+function setToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); }
+
+function showLogin(errText = '') {
+  document.getElementById('appView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+  const errEl = document.getElementById('loginErr');
+  if (errText) {
+    errEl.textContent = errText;
+    errEl.classList.remove('hidden');
+  } else {
+    errEl.classList.add('hidden');
+  }
+}
+
+function logout() {
+  setToken('');
+  if (autoTimer) clearInterval(autoTimer);
+  showLogin();
+}
+
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = '验证中...';
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: document.getElementById('emailInput').value.trim(),
+        password: document.getElementById('pwdInput').value
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('登录失败 HTTP ' + res.status));
+    if (data.user && data.user.isAdmin === false) {
+      throw new Error('该账号不是管理员账号，无权访问管理后台');
+    }
+    setToken(data.token);
+    await loadDashboard();
+  } catch (err) {
+    showLogin(err.message || '登录失败');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '登录管理后台';
+  }
+});
+
+async function apiGet(path) {
+  const token = getToken();
+  if (!token) throw new Error('UNAUTH');
+  const res = await fetch(path, {
+    headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/json' }
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 || res.status === 403) {
+    setToken('');
+    throw new Error(data.error || '需要管理员权限，请重新登录');
+  }
+  if (!res.ok) throw new Error(data.error || ('请求失败 HTTP ' + res.status));
+  return data;
+}
+
+async function loadDashboard() {
+  try {
+    dashData = await apiGet('/api/admin/dashboard');
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('appView').classList.remove('hidden');
+    renderAll();
+    syncAutoTimer();
+  } catch (err) {
+    showLogin(err.message === 'UNAUTH' ? '' : err.message);
+  }
+}
+
+function toggleAutoRefresh() {
+  autoEnabled = !autoEnabled;
+  const btn = document.getElementById('autoRefreshBtn');
+  btn.textContent = '自动刷新: ' + (autoEnabled ? '开' : '关');
+  btn.classList.toggle('active', autoEnabled);
+  syncAutoTimer();
+}
+
+function syncAutoTimer() {
+  if (autoTimer) clearInterval(autoTimer);
+  if (autoEnabled && getToken()) {
+    autoTimer = setInterval(() => loadDashboard(), 30000);
+  }
+}
+
+function switchTab(tabId, btnEl) {
+  ['usersTab', 'vipCodesTab', 'trafficTab', 'aiTab'].forEach(id => {
+    document.getElementById(id).classList.toggle('hidden', id !== tabId);
+  });
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btnEl));
+}
+
+function renderAll() {
+  if (!dashData) return;
+  const ov = dashData.overview || {};
+  document.getElementById('updatedAt').textContent = '更新于 ' + fmtTime(ov.generatedAt);
+
+  const badge = document.getElementById('aiBadge');
+  badge.textContent = (dashData.aiConfigured ? 'AI 已就绪 · ' : 'AI 未配密钥 · ') + (dashData.aiModel || '');
+  badge.classList.toggle('warn', !dashData.aiConfigured);
+
+  document.getElementById('kpiUsers').textContent = fmtNum(ov.totalUsers);
+  document.getElementById('kpiUsersSub').textContent =
+    `VIP ${fmtNum(ov.vipUsers)} 人 · 今日活跃 ${fmtNum(ov.activeUsersToday)} · 7日活跃 ${fmtNum(ov.activeUsers7d)}`;
+
+  document.getElementById('kpiVisits').textContent = fmtNum(ov.totalVisits);
+  document.getElementById('kpiVisitsSub').textContent =
+    `今日 ${fmtNum(ov.todayVisits)} PV / ${fmtNum(ov.todayUniqueIps)} IP · 近7日 ${fmtNum(ov.visits7d)} · 异常 ${fmtNum(ov.totalErrors)}`;
+
+  document.getElementById('kpiAiCalls').textContent = fmtNum(ov.totalAiCalls);
+  document.getElementById('kpiAiCallsSub').textContent =
+    `今日 ${fmtNum(ov.todayAiCalls)} 次 · 近7日 ${fmtNum(ov.aiCalls7d)} 次 · 均耗时 ${fmtNum(ov.avgAiDurationMs)}ms`;
+
+  document.getElementById('kpiTokens').textContent = fmtNum(ov.totalAiTokens);
+  document.getElementById('kpiTokensSub').textContent =
+    `词条 ${fmtNum(ov.totalWords)} (解析 ${fmtNum(ov.explainedWords)}) · 短文 ${fmtNum(ov.totalPassages)} 篇`;
+
+  renderBars('pvBars', 'pvLabels', dashData.dailyTrend || [], 'pv', false,
+    d => `${d.day}\n访问量: ${d.pv} PV\n独立IP: ${d.uv}\n活跃用户: ${d.activeUsers}`);
+  renderBars('aiBars', 'aiLabels', dashData.dailyTrend || [], 'aiCalls', true,
+    d => `${d.day}\nAI调用: ${d.aiCalls} 次\nTokens: ${d.aiTokens}`);
+
+  renderUsers();
+  renderVipCodes();
+  renderTraffic();
+  renderAiLogs();
+}
+
+function renderBars(barsId, labelsId, list, field, isAi, tipFn) {
+  const maxVal = Math.max(1, ...list.map(x => Number(x[field] || 0)));
+  document.getElementById(barsId).innerHTML = list.map(d => {
+    const val = Number(d[field] || 0);
+    const pct = Math.max(2, Math.round((val / maxVal) * 100));
+    return `<div class="bar-col" title="${esc(tipFn(d))}">
+      <span class="bar-num">${val > 0 ? fmtNum(val) : ''}</span>
+      <div class="bar-fill ${isAi ? 'ai' : ''}" style="height:${pct}%"></div>
+    </div>`;
+  }).join('');
+  document.getElementById(labelsId).innerHTML = list.map(d =>
+    `<div class="bar-lbl">${esc((d.day || '').slice(5))}</div>`
+  ).join('');
+}
+
+function renderUsers() {
+  const q = (document.getElementById('userSearch').value || '').trim().toLowerCase();
+  const list = (dashData.users || []).filter(u => !q || (u.email || '').toLowerCase().includes(q));
+  const tbody = document.getElementById('usersTbody');
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">暂无匹配用户</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map(u => `
+    <tr>
+      <td>
+        <strong>${esc(u.email)}</strong>
+        ${u.isAdmin ? '<span class="tag tag-admin" style="margin-left:5px;">管理员</span>' : ''}
+        ${u.isVip ? '<span class="tag tag-warn" style="margin-left:5px;">👑 VIP</span>' : ''}
+      </td>
+      <td><strong>${fmtNum(u.wordCount)}</strong> 词 <span style="color:var(--muted)">(${fmtNum(u.explainedCount)} 解析)</span> · <strong>${fmtNum(u.passageCount)}</strong> 短文</td>
+      <td>${fmtNum(u.visitCount)}</td>
+      <td>${fmtNum(u.aiCallCount)} 次 <span style="color:var(--muted)">/ ${fmtNum(u.aiTokenCount)} tok</span></td>
+      <td>${esc(fmtTime(u.lastActiveAt))}</td>
+      <td>${esc(u.lastIp || '-')}</td>
+      <td>${esc(fmtTime(u.createdAt))}</td>
+      <td style="display:flex;gap:6px;">
+        <button class="btn-ghost" style="padding:4px 9px;font-size:12px;" onclick="openUserDetail('${esc(u.id)}')">词库</button>
+        ${u.isAdmin ? '' : (u.isVip
+          ? `<button class="btn-ghost" style="padding:4px 9px;font-size:12px;color:var(--red);" onclick="toggleUserVip('${esc(u.id)}', false)">取消VIP</button>`
+          : `<button class="btn-ghost active" style="padding:4px 9px;font-size:12px;" onclick="toggleUserVip('${esc(u.id)}', true)">开通VIP</button>`)}
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function toggleUserVip(uid, enable) {
+  try {
+    const res = await fetch('/api/admin/users/' + encodeURIComponent(uid) + '/vip', {
+      method: 'PATCH',
+      headers: {
+        'Authorization': 'Bearer ' + getToken(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ isVip: enable, days: 0 })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || '操作失败');
+    }
+    await loadDashboard();
+  } catch (err) {
+    alert(err.message || '更新 VIP 失败');
+  }
+}
+
+async function createVipCodes(days) {
+  try {
+    const res = await fetch('/api/admin/vip-codes', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + getToken(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ days: days, count: 1 })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || '生成失败');
+    if (d.codes && d.codes[0]) {
+      navigator.clipboard?.writeText(d.codes[0].code).catch(() => {});
+    }
+    await loadDashboard();
+  } catch (err) {
+    alert(err.message || '生成兑换码失败');
+  }
+}
+
+function renderVipCodes() {
+  const list = dashData.vipCodes || [];
+  const tbody = document.getElementById('vipCodesTbody');
+  if (!tbody) return;
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;">暂未生成过兑换码，点击右上角即可生成</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = list.map(c => `
+    <tr>
+      <td><code style="cursor:pointer;font-weight:700;color:var(--accent);" onclick="navigator.clipboard?.writeText('${esc(c.code)}');alert('已复制兑换码: ${esc(c.code)}')">${esc(c.code)}</code></td>
+      <td>${c.days === 0 ? '永久有效' : (c.days + ' 天')}</td>
+      <td><span class="tag ${c.usedByEmail ? 'tag-warn' : 'tag-ok'}">${c.usedByEmail ? '已兑换' : '未使用'}</span></td>
+      <td>${esc(c.usedByEmail || '-')}</td>
+      <td>${esc(c.usedAt ? fmtTime(c.usedAt) : '-')}</td>
+      <td>${esc(fmtTime(c.createdAt))}</td>
+    </tr>
+  `).join('');
+}
+
+function renderTraffic() {
+  const routes = dashData.routes || [];
+  const maxReq = Math.max(1, ...routes.map(r => r.requests || 0));
+  const box = document.getElementById('routesBox');
+  box.innerHTML = routes.length ? routes.map(r => {
+    const pct = Math.max(2, Math.round(((r.requests || 0) / maxReq) * 100));
+    return `<div class="route-row">
+      <div class="route-meta">
+        <span><strong>${esc(r.routeGroup)}</strong></span>
+        <span style="color:var(--muted)">${fmtNum(r.requests)} 次 · 均耗时 ${fmtNum(r.avgMs)}ms${r.errors ? ` · <span style="color:var(--red)">异常 ${fmtNum(r.errors)}</span>` : ''}</span>
+      </div>
+      <div class="route-track"><div class="route-bar" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:13px;">暂无访问统计（新的客户端请求到达后将实时显示）</div>';
+
+  const logs = dashData.recentAccess || [];
+  document.getElementById('accessTbody').innerHTML = logs.length ? logs.map(l => `
+    <tr>
+      <td>${esc(fmtTime(l.createdAt))}</td>
+      <td>${esc(l.userEmail)}</td>
+      <td>${esc(l.routeGroup)}</td>
+      <td><code>${esc(l.method)} ${esc(l.path)}</code></td>
+      <td><span class="tag ${l.statusCode >= 400 ? 'tag-err' : 'tag-ok'}">${esc(l.statusCode)}</span></td>
+      <td>${fmtNum(l.durationMs)} ms</td>
+      <td>${esc(l.clientIp)}</td>
+    </tr>
+  `).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">暂无实时访问流水</td></tr>`;
+}
+
+function renderAiLogs() {
+  const logs = dashData.recentAi || [];
+  document.getElementById('aiTbody').innerHTML = logs.length ? logs.map(l => `
+    <tr>
+      <td>${esc(fmtTime(l.createdAt))}</td>
+      <td>${esc(l.userEmail)}</td>
+      <td class="wrap-cell">
+        <strong>${esc(l.wordText)}</strong>
+        ${l.errorMessage ? `<div style="color:var(--red);font-size:11.5px;margin-top:2px;">${esc(l.errorMessage)}</div>` : ''}
+      </td>
+      <td><span class="tag ${l.status === 'error' ? 'tag-err' : 'tag-ok'}">${l.status === 'error' ? '失败' : (l.model === 'historical' ? '历史已解析' : '成功')}</span></td>
+      <td>${l.totalTokens > 0 ? `${fmtNum(l.promptTokens)} / ${fmtNum(l.completionTokens)} / <strong>${fmtNum(l.totalTokens)}</strong>` : '-'}</td>
+      <td>${l.durationMs > 0 ? fmtNum(l.durationMs) + ' ms' : '-'}</td>
+      <td>${esc(l.model)}</td>
+    </tr>
+  `).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">暂无 AI 调用记录</td></tr>`;
+}
+
+async function openUserDetail(uid) {
+  const modal = document.getElementById('userModal');
+  const body = document.getElementById('modalBody');
+  modal.classList.remove('hidden');
+  document.getElementById('modalTitle').textContent = '加载中...';
+  document.getElementById('modalSub').textContent = '';
+  body.innerHTML = '';
+  try {
+    const detail = await apiGet('/api/admin/users/' + encodeURIComponent(uid));
+    document.getElementById('modalTitle').textContent = detail.email;
+    document.getElementById('modalSub').textContent =
+      `注册时间：${fmtTime(detail.createdAt)} · 自定义分类：${(detail.categories || []).length} 个`;
+    const words = detail.recentWords || [];
+    body.innerHTML = `
+      <div style="font-size:13px;font-weight:600;margin-top:4px;">最近收藏的 ${words.length} 个单词 / 长短句</div>
+      <div class="word-chips">
+        ${words.length ? words.map(w => `<span class="word-chip" title="${esc(w.text)}">${esc(w.text)} ${w.hasExplained ? '✨' : ''}</span>`).join('') : '<span style="color:var(--muted);font-size:13px;">该用户暂未收藏词条</span>'}
+      </div>
+    `;
+  } catch (err) {
+    body.innerHTML = `<div class="err-msg">${esc(err.message)}</div>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById('userModal').classList.add('hidden');
+}
+
+if (getToken()) {
+  loadDashboard();
+} else {
+  showLogin();
+}
+</script>
+</body>
+</html>

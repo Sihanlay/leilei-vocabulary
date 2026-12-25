@@ -34,7 +34,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 划词菜单快捷添加到累累单词本 -->
+        <!-- 划词菜单快捷添加到累累单词本（长篇自动进入 VIP 短文精读） -->
         <activity
             android:name=".shortcut.ProcessTextActivity"
             android:exported="true"
@@ -42,6 +42,20 @@
             android:theme="@style/Theme.LeileiVocabulary.Transparent">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 系统分享菜单：选中整篇文章分享收藏到 VIP 短文精读 -->
+        <activity
+            android:name=".shortcut.SharePassageActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/share_passage_label"
+            android:theme="@style/Theme.LeileiVocabulary.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
@@ -67,6 +81,20 @@
             android:name=".shortcut.ScreenWordService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+
+        <!-- 免弹窗无障碍截图取词服务（开启一次后长按悬浮球即刻取词，无需每次选应用授权） -->
+        <service
+            android:name=".shortcut.ScreenWordAccessibilityService"
+            android:exported="false"
+            android:label="@string/accessibility_screen_word_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/screen_word_accessibility" />
+        </service>
 
         <!-- 下拉状态栏快捷磁贴 -->
         <service

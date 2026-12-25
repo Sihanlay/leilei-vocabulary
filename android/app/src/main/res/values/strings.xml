@@ -2,5 +2,8 @@
 <resources>
     <string name="app_name">累累单词本</string>
     <string name="process_text_label">添加到累累单词本</string>
+    <string name="share_passage_label">收藏短文到累累 (VIP)</string>
     <string name="tile_label">收藏剪贴板单词</string>
+    <string name="accessibility_screen_word_label">累累单词本 · 免弹窗屏幕取词</string>
+    <string name="accessibility_screen_word_desc">仅在长按累累单词本悬浮球时截取当前画面进行本地文字识别，无需每次弹出系统录屏应用选择框，不后台收集任何屏幕事件。</string>
 </resources>
