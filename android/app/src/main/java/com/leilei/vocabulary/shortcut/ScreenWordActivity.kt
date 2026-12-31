@@ -590,21 +590,6 @@ private fun LiveTextOverlayScreen(
                     if (capture.fullText.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = Color(0xE6302210),
-                            border = BorderStroke(1.dp, Color(0x88E7B95A)),
-                            modifier = Modifier.clickable { onSaveWholePassage(capture.fullText) }
-                        ) {
-                            Text(
-                                text = "👑 整页存短文",
-                                color = Color(0xFFF6D383),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
                             color = Color(0xDE1E1926),
                             border = BorderStroke(1.dp, Color(0x44DDC3F5)),
                             modifier = Modifier.clickable { showFullTextSheet = !showFullTextSheet }
@@ -826,6 +811,7 @@ private fun LiveTextOverlayScreen(
                             Text("复制", color = Color.White, fontWeight = FontWeight.SemiBold)
                         }
 
+                        val saveAsPassage = QuickAddHelper.isArticleOrPassage(activeText)
                         Button(
                             enabled = activeText.isNotEmpty(),
                             onClick = {
@@ -833,7 +819,9 @@ private fun LiveTextOverlayScreen(
                                 selectedIds = emptySet()
                                 isEditingText = false
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF61457B)),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (saveAsPassage) Color(0xFF7B571A) else Color(0xFF61457B)
+                            ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier.weight(1.35f)
                         ) {
@@ -844,7 +832,11 @@ private fun LiveTextOverlayScreen(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("收藏到单词本", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (saveAsPassage) "👑 收藏到短文" else "收藏到单词本",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }

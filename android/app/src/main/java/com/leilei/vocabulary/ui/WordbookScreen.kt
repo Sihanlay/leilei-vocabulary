@@ -410,18 +410,11 @@ fun WordbookScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 if (isVip) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = Color(0x24D49B2A)
-                    ) {
-                        Text(
-                            "👑 VIP 已激活",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB37B12),
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
+                    Text(
+                        text = "👑",
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(end = 2.dp)
+                    )
                 }
             }
 
@@ -532,7 +525,7 @@ fun WordbookScreen(
                         ) {
                             Text("还没有收藏短文或长段落", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Text(
-                                "VIP 专属：在其他 App 选中一整篇文章点「分享 → 收藏短文到累累」、复制全文后轻点悬浮球、截屏取词点「👑 整页存短文」，或点右下角 + 直接粘贴文章，即可进行 AI 深度解析并永久保存。",
+                                "VIP 专属：选中超过 10 个单词的句子或段落会自动归入短文精读；也可通过「分享 → 收藏短文到累累」、复制后点悬浮球，或点右下角 + 直接粘贴整篇文章。",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

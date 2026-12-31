@@ -19,10 +19,8 @@ object QuickAddHelper {
     val wordSavedEvents: SharedFlow<Unit> = _wordSavedEvents.asSharedFlow()
 
     fun isArticleOrPassage(text: String): Boolean {
-        val trimmed = text.trim()
-        if (trimmed.contains('\n') && trimmed.length > 60) return true
-        val words = trimmed.split(Regex("\\s+")).count { it.isNotEmpty() }
-        return trimmed.length > 130 || words >= 22
+        val words = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+        return words > 10
     }
 
     fun saveWord(
